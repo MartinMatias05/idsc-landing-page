@@ -14,18 +14,21 @@ function authorized(req,res,next){
 }
 router.post('/login',(req,res)=>{
   const identifier=req.ip || 'unknown';
-  const attempt=attempts.get(identifier) || {count:0,until:0};
+  let attempt=attempts.get(identifier) || {count:0,until:0};
+  if(attempt.until && attempt.until<=Date.now()){
+    attempts.delete(identifier);attempt={count:0,until:0};
+  }
   if(attempt.until>Date.now()) return res.status(429).json({detail:'Too many attempts. Try later.'});
   const {email,password}=req.body || {};
-  const login=process.env.IDSC_ADMIN_EMAIL;
-  const hash=process.env.IDSC_ADMIN_PASSWORD_SCRYPT;
-  if(!login || !hash) return res.status(503).json({detail:'Admin credentials are not configured on the server.'});
+  const login=process.env.IDSC_ADMIN_EMAIL?.trim();
+  const hash=process.env.IDSC_ADMIN_PASSWORD_SCRYPT?.trim();
+  if(!login || !hash || !/^[^:]+:[a-f0-9]{128}$/i.test(hash)) return res.status(503).json({detail:'Admin credentials are not configured on the server.'});
   let valid=false;
   try {
     const [salt,hex]=hash.split(':');
     if(salt && /^[a-f0-9]{128}$/i.test(hex)){
       const actual=crypto.scryptSync(String(password || ''),salt,64);
-      valid=crypto.timingSafeEqual(actual,Buffer.from(hex,'hex')) && typeof email==='string' && email.toLowerCase()===login.toLowerCase();
+      valid=crypto.timingSafeEqual(actual,Buffer.from(hex,'hex')) && typeof email==='string' && email.trim().toLowerCase()===login.toLowerCase();
     }
   }catch{}
   if(!valid){

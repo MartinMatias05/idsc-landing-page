@@ -1,0 +1,22 @@
+.idsc-logout-dialog{box-sizing:border-box;width:min(440px,calc(100% - 32px));max-height:calc(100% - 32px);margin:auto;padding:0;border:1px solid #dce7df;border-radius:20px;background:#fff;color:#143b26;box-shadow:0 24px 80px #092f1b38;overflow:auto;font:inherit}
+.idsc-logout-dialog::backdrop{background:rgba(9,30,19,.52);backdrop-filter:blur(3px)}
+.idsc-logout-dialog[open]{animation:idsc-logout-enter 220ms cubic-bezier(.22,1,.36,1) both}
+@keyframes idsc-logout-enter{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+.idsc-logout-content{padding:28px;display:grid;gap:12px}
+.idsc-logout-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px}
+.idsc-logout-icon{display:grid;place-items:center;width:50px;height:50px;border-radius:15px;background:#e6f3e6;color:#1c7437}
+.idsc-logout-close{border:0;background:transparent;color:#64756a;font-size:25px;line-height:1;width:32px;height:32px;cursor:pointer;border-radius:8px}
+.idsc-logout-close:hover{background:#edf3ee}
+.idsc-logout-eyebrow{font-size:11px;font-weight:700;letter-spacing:.12em;color:#1c7437}
+.idsc-logout-content h2{margin:0;font-size:26px;line-height:1.2;font-weight:700;color:#143b26}
+.idsc-logout-content p{margin:0;font-size:14px;line-height:1.6;color:#53675b}
+.idsc-logout-content .idsc-logout-error{background:#fff0ef;color:#a12121;padding:10px;border-radius:8px}
+.idsc-logout-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:10px}
+.idsc-logout-actions button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid #d5e1d8;background:#fff;color:#244b32;font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background 150ms ease}
+.idsc-logout-actions button:first-child:hover{background:#f0f6f0}
+.idsc-logout-actions button:last-child{background:#b42323;border-color:#b42323;color:white}
+.idsc-logout-actions button:last-child:hover{background:#951c1c}
+.idsc-logout-dialog button:focus-visible{outline:2px solid #228b22;outline-offset:3px}
+.idsc-logout-dialog button:disabled{opacity:.6;cursor:wait}
+@media(max-width:420px){.idsc-logout-content{padding:20px}.idsc-logout-actions button{flex:1;padding:0 10px}}
+@media(prefers-reduced-motion:reduce){.idsc-logout-dialog[open]{animation:none}.idsc-logout-actions button{transition:none}}

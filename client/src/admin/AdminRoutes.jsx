@@ -15,13 +15,15 @@ import AdminNotifications from './pages/AdminNotifications';
 import AdminView, {AdminHistory} from './pages/AdminViews';
 function Protected({children}){
   const [status,setStatus]=useState('checking');
-  useEffect(()=>{if(!adminSession.token()){setStatus('denied');return;}let active=true;adminApi.session().then(()=>{if(active)setStatus('ok')}).catch(()=>{if(active)setStatus('denied')});return()=>{active=false}},[]);
+  const [error,setError]=useState('');
+  useEffect(()=>{if(!adminSession.token()){setStatus('denied');return;}let active=true;adminApi.session().then(()=>{if(active)setStatus('ok')}).catch(err=>{if(active){setError(err.message);setStatus(err.status===401?'denied':'error')}});return()=>{active=false}},[]);
   if(status==='checking')return <p role="status" style={{padding:24}}>Checking Admin session…</p>;
-  return status==='ok'?children:<Navigate to="/admin/login" replace/>;
+  if(status==='error')return <div role="alert" style={{padding:24}}><p>{error}</p><button type="button" onClick={()=>window.location.reload()}>Retry connection</button></div>;
+  return status==='ok'?<AdminProvider>{children}</AdminProvider>:<Navigate to="/admin/login" replace/>;
 }
-export default function AdminRoutes(){return <AdminProvider><Routes>
+export default function AdminRoutes(){return <Routes>
   <Route path="login" element={<AdminLogin/>}/>
-  <Route path="view-user" element={<AdminView/>}/>
+  <Route path="view-user" element={<Protected><AdminView/></Protected>}/>
   <Route path="view-admin" element={<Protected><AdminView editing/></Protected>}/>
   <Route element={<Protected><AdminShell/></Protected>}>
     <Route index element={<Navigate to="dashboard" replace/>}/>
@@ -37,4 +39,4 @@ export default function AdminRoutes(){return <AdminProvider><Routes>
     <Route path="notifications" element={<AdminNotifications/>}/>
     <Route path="*" element={<Navigate to="dashboard" replace/>}/>
   </Route>
-</Routes></AdminProvider>}
+</Routes>}
