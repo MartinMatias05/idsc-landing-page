@@ -12,12 +12,14 @@ async function call(path, options={}) {
     ...options,
     headers:{'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{})},
     cache:'no-store',
+    signal:AbortSignal.timeout(15000),
   });}
-  catch{throw Error('Admin API cannot be reached. Check the backend server.');}
+  catch(error){throw Error(error.name==='TimeoutError'?'Admin API timed out. Please try again.':'Admin API cannot be reached. Check the backend server.');}
   if(!response.ok){
     const body=await response.json().catch(()=>({}));
     if(response.status===401 && path!=='/login') adminSession.clear();
-    throw Error(body.detail || `Admin API error ${response.status}`);
+    const error=Error(body.detail || `Admin API error ${response.status}`);
+    error.status=response.status;throw error;
   }
   return response.status===204?null:response.json();
 }
