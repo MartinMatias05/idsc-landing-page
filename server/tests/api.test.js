@@ -6,6 +6,13 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const counterDir = fs.mkdtempSync(path.join(os.tmpdir(), 'idsc-api-visits-'));
+process.env.VISITS_STORE_PATH = path.join(counterDir, 'visits.json');
+process.env.IDSC_ADMIN_STORE = path.join(counterDir, 'admin.json');
 
 const { createApp, API_PREFIX } = require('../app');
 const { spec, schemaValidator, responseSchemaName, operations } = require('./helpers');
@@ -19,7 +26,10 @@ test.before(async () => {
   base = `http://127.0.0.1:${server.address().port}`;
 });
 
-test.after(() => server.close());
+test.after(() => {
+  server.close();
+  fs.rmSync(counterDir, { recursive: true, force: true });
+});
 
 const get = (p, init) => fetch(`${base}${API_PREFIX}${p}`, init);
 
@@ -111,6 +121,24 @@ test('POST /visits -> 201, matches the contract and is reflected by GET /statist
 
 test('GET /visits is not routed (the endpoint is POST only)', async () => {
   await expectProblem(await get('/visits'), 404);
+});
+
+test('POST /visits limits repeated writes without blocking statistics reads', async t => {
+  const isolated = createApp().listen(0);
+  await new Promise(resolve => isolated.once('listening', resolve));
+  t.after(() => isolated.close());
+  const url = 'http://127.0.0.1:' + isolated.address().port + API_PREFIX;
+  let count;
+  for (let attempt = 0; attempt < 120; attempt++) {
+    const response = await fetch(url + '/visits', { method: 'POST' });
+    assert.equal(response.status, 201);
+    ({ count } = await response.json());
+  }
+  const limited = await fetch(url + '/visits', { method: 'POST' });
+  await expectProblem(limited, 429);
+  assert.ok(Number(limited.headers.get('retry-after')) > 0);
+  const statistics = await (await fetch(url + '/statistics')).json();
+  assert.equal(statistics.items.find(item => item.id === 'site-visitors').value, count);
 });
 
 test('Clinic and Career are absent from public page inventories', async () => {

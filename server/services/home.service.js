@@ -3,11 +3,10 @@
 
 const { enrollment, pulse, statistics } = require('../data/home.data');
 const admin = require('./admin-state.service');
-const { getVisitCount } = require('./visit.service');
+const { getVisitCount } = require('./database');
 const { getExternalCounts } = require('./external-stats.service');
 
-const getEnrollment = () => {
-  const state=admin.read();
+const getEnrollment = (state=admin.read()) => {
   return structuredClone({ ...enrollment,
     hero: {...enrollment.hero,...(state.enrollmentEdit || {})},
     callToAction:{...enrollment.callToAction,...(state.ctaEdit?.callToAction || {})},
@@ -15,8 +14,7 @@ const getEnrollment = () => {
   });
 };
 
-const getPulse = () => {
-  const state=admin.read();
+const getPulse = (state=admin.read()) => {
   const deleted = new Set([...(state.hiddenPreviews || []),...(state.deletedPosts || [])]);
   const overrides=(state.posts||[]).filter(p=>p.kind==='pulse' && p.prototypeOnly===false);
   const replaced=new Set(overrides.map(p=>p.id));
@@ -51,7 +49,7 @@ if (faculty) {
   faculty.value = fullTimeFaculty;
 }
   // Site Visitor remains independently managed by our backend.
-  if (visitors) visitors.value = getVisitCount();
+  if (visitors) visitors.value = await getVisitCount();
 
   return result;
 }

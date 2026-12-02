@@ -15,8 +15,8 @@ function parseUrl(value) {
 const parseItemPath = (value) => (value && value.startsWith('/') && value.includes('{id}') ? value : null);
 
 const registry = new Map(
-  SYSTEMS.map(({ id, name, envKey, itemPathKey }) => {
-    const url = parseUrl(import.meta.env[envKey]);
+  SYSTEMS.map(({ id, name, envKey, itemPathKey, defaultUrl }) => {
+    const url = parseUrl(import.meta.env[envKey]) ?? parseUrl(defaultUrl);
     const itemPath = itemPathKey ? parseItemPath(import.meta.env[itemPathKey]) : null;
     return [id, { id, name, url, itemPath, enabled: url !== null }];
   }),

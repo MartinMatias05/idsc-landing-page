@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, useState, useRef, useEffect } from 'react';
-import {adminApi,adminSession} from '../../services/adminApi';
+import {adminApi} from '../../services/adminApi';
 
 const AdminContext = createContext(null);
 const examples = [
@@ -21,9 +21,17 @@ export function AdminProvider({ children }) {
   const [posts, setPosts] = useState(examples);
   const [changeVersion,setChangeVersion]=useState(0);
   const [loadState,setLoadState]=useState('loading');
-  const [saveError,setSaveError]=useState('');
-  const [syncStatus,setSyncStatus]=useState('');
+  const [loadError, setLoadError] = useState('');
+  const [saveError, setSaveError] = useState(null);
+  const [savedVersion, setSavedVersion] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [retry, setRetry] = useState(0);
   const pendingSaves=useRef(Promise.resolve());
+  const revision = useRef(null);
+  const lastSavedVersion = useRef(0);
+  const conflict = useRef(false);
+  const discarding = useRef(false);
+  const hasUnsavedChanges = changeVersion > savedVersion;
   const [hiddenPreviews, setHiddenPreviews] = useState([]);
   const [hiddenHeroIds, setHiddenHeroIds] = useState([]);
   const seededKinds = useRef(new Set());
@@ -42,7 +50,7 @@ export function AdminProvider({ children }) {
   const [enrollmentHidden, setEnrollmentHidden] = useState(false);
   const [ctaEdit, setCtaEdit] = useState(null);
   const [featuredPostId, setFeaturedPostId] = useState(null);
-  const log = (type, target) => {window.clearTimeout(toastTimer.current);setToast({type,target});toastTimer.current=window.setTimeout(()=>setToast(null),10000);setChangeVersion(v=>v+1);setHistory(prev => [{ id: Date.now() + Math.random(), type, target, when: new Date().toLocaleString() }, ...prev]);};
+  const log = (type, target) => {window.clearTimeout(toastTimer.current);setToast({type,target});toastTimer.current=window.setTimeout(()=>setToast(null),10000);setChangeVersion(v=>v+1);setHistory(prev => [{ id: crypto.randomUUID(), type, target, when: new Date().toLocaleString() }, ...prev].slice(0, 500));};
   function savePost(post, mode) {
     const id = post.id || `local-${crypto.randomUUID()}`;
     const key = `${post.kind}:${id}:${mode}`;
@@ -129,7 +137,7 @@ export function AdminProvider({ children }) {
     const fields = ['units','tuition','miscellaneous','laboratory','research'];
     if (!fields.every(field => Number.isFinite(values[field]) && values[field] >= 0)) return false;
     if (!Number.isInteger(values.units) || values.units > 80) return false;
-    setTuitionOverrides(prev => ({...prev, rows: {...prev.rows, [`${courseName}::${year}`]: {...values, total: values.tuition + values.miscellaneous + values.laboratory + values.research}} }));
+    setTuitionOverrides(prev => ({...prev, rows: {...prev.rows, [`${courseName}::${year}`]: {year, ...values, total: values.tuition + values.miscellaneous + values.laboratory + values.research}} }));
     log('Updated semester fees', `${courseName} — Year ${year}`);
     return true;
   }
@@ -172,12 +180,12 @@ export function AdminProvider({ children }) {
 
   // Load authoritative data before allowing mutations to be saved. This is not browser localStorage.
   useEffect(()=>{
-    if(!adminSession.token()){setLoadState('unauthorized');return;}
     let active=true;
     adminApi.getState().then(data=>{
       if(!active)return;
+      revision.current = data.revision;
       setPosts(data.posts || []);setHiddenPreviews(data.hiddenPreviews || []);
-      setHiddenHeroIds(data.hiddenHeroIds || []);setHistory(data.history || []);
+      setHiddenHeroIds(data.hiddenHeroIds || []);setHistory((data.history || []).slice(0, 500));
       setLinks({...initialLinks,...(data.links || {})});
       setPages({...Object.fromEntries(pageNames.map(name=>[name,{title:name,description:'',image:''}])),...(data.pages || {})});
       setHiddenPages(data.hiddenPages || []);
@@ -186,24 +194,64 @@ export function AdminProvider({ children }) {
       setEnrollmentEdit(data.enrollmentEdit || null);setEnrollmentHidden(Boolean(data.enrollmentHidden));
       setCtaEdit(data.ctaEdit || null);setFeaturedPostId(data.featuredPostId || null);
       setLoadState('ready');
-    }).catch(error=>{if(active){setSaveError(error.message);setLoadState('error')}});
+    }).catch(error=>{if(active){setLoadError(error.message);setLoadState('error')}});
     return()=>{active=false};
   },[]);
   useEffect(()=>{
-    if(loadState!=='ready' || changeVersion===0 || !adminSession.token())return;
+    if (loadState !== 'ready' || changeVersion <= lastSavedVersion.current || conflict.current) return;
     const state={posts,hiddenPreviews,hiddenHeroIds,history,links,pages,hiddenPages,tuitionOverrides,profile,enrollmentEdit,enrollmentHidden,ctaEdit,featuredPostId};
-    setSyncStatus('Pending save…');
     const timer=setTimeout(()=>{
-      setSyncStatus('Saving…');
-      pendingSaves.current=pendingSaves.current.catch(()=>{}).then(()=>adminApi.saveState(state));
-      pendingSaves.current.then(()=>{setSaveError('');setSyncStatus('Saved to backend')}).catch(error=>{setSyncStatus('Save failed');setSaveError(`Save failed: ${error.message}. Do not refresh until resolved.`)});
+      pendingSaves.current = pendingSaves.current.then(async () => {
+        if (conflict.current || changeVersion <= lastSavedVersion.current) return;
+        setSaving(true);
+        setSaveError(null);
+        try {
+          const saved = await adminApi.saveState({ ...state, revision: revision.current });
+          revision.current = saved.revision;
+          lastSavedVersion.current = changeVersion;
+          setSavedVersion(changeVersion);
+        } catch (error) {
+          conflict.current = error.status === 409;
+          setSaveError(error);
+        } finally {
+          setSaving(false);
+        }
+      });
     },500);
     return()=>clearTimeout(timer);
-  },[changeVersion,posts,hiddenPreviews,hiddenHeroIds,history,links,pages,hiddenPages,tuitionOverrides,profile,enrollmentEdit,enrollmentHidden,ctaEdit,featuredPostId,loadState]);
+  },[changeVersion,posts,hiddenPreviews,hiddenHeroIds,history,links,pages,hiddenPages,tuitionOverrides,profile,enrollmentEdit,enrollmentHidden,ctaEdit,featuredPostId,loadState,retry]);
 
-  const value = useMemo(() => ({posts, hiddenPreviews, hiddenHeroIds, hideHero, seedPublicPosts, history, links, pages, hiddenPages, removePage, restorePage, clearPageDescription, tuitionOverrides, saveTuitionRow, saveMiscellaneousFee, pageNames, siteKeys, profile, setProfile, savePost, hidePreview, removePost, savePage, saveLink, enrollmentEdit, enrollmentHidden, saveEnrollment, removeEnrollment, ctaEdit, saveCta, featuredPostId, featurePost, log}), [posts, hiddenPreviews, hiddenHeroIds, history, links, pages, hiddenPages, tuitionOverrides, profile, enrollmentEdit, enrollmentHidden, ctaEdit, featuredPostId]);
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    function preventLoss(event) {
+      if (discarding.current) return;
+      event.preventDefault();
+      event.returnValue = '';
+    }
+    window.addEventListener('beforeunload', preventLoss);
+    return () => window.removeEventListener('beforeunload', preventLoss);
+  }, [hasUnsavedChanges]);
+
+  function reloadSavedContent() {
+    if (!window.confirm('Discard unsaved edits in this tab and reload the latest saved content?')) return;
+    discarding.current = true;
+    window.location.reload();
+  }
+
+  const value = useMemo(() => ({posts, hiddenPreviews, hiddenHeroIds, hideHero, seedPublicPosts, history, links, pages, hiddenPages, removePage, restorePage, clearPageDescription, tuitionOverrides, saveTuitionRow, saveMiscellaneousFee, pageNames, siteKeys, profile, setProfile, savePost, hidePreview, removePost, savePage, saveLink, enrollmentEdit, enrollmentHidden, saveEnrollment, removeEnrollment, ctaEdit, saveCta, featuredPostId, featurePost, log, hasUnsavedChanges}), [posts, hiddenPreviews, hiddenHeroIds, history, links, pages, hiddenPages, tuitionOverrides, profile, enrollmentEdit, enrollmentHidden, ctaEdit, featuredPostId, hasUnsavedChanges]);
   if(loadState==='loading')return <p role="status" style={{padding:24}}>Loading saved Admin content…</p>;
-  if(loadState==='error')return <p role="alert" style={{padding:24}}>Admin content unavailable: {saveError}. No changes will be saved.</p>;
-  return <AdminContext.Provider value={value}>{saveError && <div role="alert" style={{position:'fixed',bottom:16,right:16,zIndex:9999,background:'#7f1d1d',color:'white',padding:12,borderRadius:8,maxWidth:440}}>{saveError}</div>}{syncStatus && !saveError && <div role="status" style={{position:'fixed',bottom:12,right:12,zIndex:9998,background:'#143b26',color:'white',padding:'6px 12px',borderRadius:6,fontSize:12}}>{syncStatus}</div>}{toast && <div className="adm-activity-toast" role="status"><strong>{toast.type}</strong><span>{toast.target}</span><button type="button" onClick={()=>{window.clearTimeout(toastTimer.current);setToast(null)}} aria-label="Dismiss notification">×</button></div>}{children}</AdminContext.Provider>;
+  if(loadState==='error')return <p role="alert" style={{padding:24}}>Admin content unavailable. {loadError}</p>;
+  const syncStatus = hasUnsavedChanges ? (saving ? 'Saving…' : 'Pending save…') : (savedVersion > 0 ? 'Saved to backend' : '');
+  return <AdminContext.Provider value={value}>
+    {saveError && <div role="alert" style={{position:'fixed',bottom:16,right:16,zIndex:9999,background:'#7f1d1d',color:'white',padding:12,borderRadius:8,maxWidth:440}}>
+      <p>Save failed. {saveError.message}</p>
+      {saveError.status === 409
+        ? <button type="button" onClick={reloadSavedContent}>Reload saved content</button>
+        : <button type="button" onClick={() => setRetry(value => value + 1)}>Retry save</button>}
+    </div>}
+    {syncStatus && !saveError && <div role="status" style={{position:'fixed',bottom:12,right:12,zIndex:9998,background:'#143b26',color:'white',padding:'6px 12px',borderRadius:6,fontSize:12}}>{syncStatus}</div>}
+    {toast && <div className="adm-activity-toast" role="status"><strong>{toast.type}</strong><span>{toast.target}</span><button type="button" onClick={()=>{window.clearTimeout(toastTimer.current);setToast(null)}} aria-label="Dismiss notification">×</button></div>}
+    {children}
+  </AdminContext.Provider>;
 }
 export function useAdmin() { const value = useContext(AdminContext); if (!value) throw new Error('AdminProvider missing'); return value; }

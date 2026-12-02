@@ -9,18 +9,26 @@ const PROBLEM_BASE_URI = 'https://idsc.example/problems';
 const TITLES = {
   400: 'Bad Request',
   404: 'Not Found',
+  409: 'Conflict',
+  413: 'Content Too Large',
+  415: 'Unsupported Media Type',
+  429: 'Too Many Requests',
   500: 'Internal Server Error',
 };
 
 const TYPES = {
   400: `${PROBLEM_BASE_URI}/validation-error`,
   404: `${PROBLEM_BASE_URI}/not-found`,
+  409: 'about:blank',
+  413: 'about:blank',
+  415: 'about:blank',
+  429: 'about:blank',
   500: `${PROBLEM_BASE_URI}/internal-error`,
 };
 
 class ProblemError extends Error {
   /**
-   * @param {400|404|500} status HTTP status code
+   * @param {number} status HTTP status code
    * @param {string} detail Human-readable explanation of this occurrence
    * @param {Array<{field: string, message: string}>} [errors] Field-level validation errors (400)
    */

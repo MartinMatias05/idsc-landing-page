@@ -1,23 +1,17 @@
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001/api/v1').replace(/\/api\/v1\/?$/, '');
-const KEY = 'idsc-admin-session';
-export const adminSession = {
-  token: () => sessionStorage.getItem(KEY),
-  set: value => sessionStorage.setItem(KEY,value),
-  clear: () => sessionStorage.removeItem(KEY),
-};
+const API_BASE = import.meta.env.DEV ? (import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001/api/v1').replace(/\/api\/v1\/?$/, '') : '';
+const ADMIN_BASE = '';
 async function call(path, options={}) {
-  const token=adminSession.token();
   let response;
-  try {response=await fetch(`${API_BASE}/api/admin${path}`,{
+  try {response=await fetch(`${ADMIN_BASE}/api/admin${path}`,{
     ...options,
-    headers:{'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{})},
+    headers:options.body ? {'Content-Type':'application/json'} : undefined,
+    credentials:'include',
     cache:'no-store',
     signal:AbortSignal.timeout(15000),
   });}
   catch(error){throw Error(error.name==='TimeoutError'?'Admin API timed out. Please try again.':'Admin API cannot be reached. Check the backend server.');}
   if(!response.ok){
     const body=await response.json().catch(()=>({}));
-    if(response.status===401 && path!=='/login') adminSession.clear();
     const error=Error(body.detail || `Admin API error ${response.status}`);
     error.status=response.status;throw error;
   }

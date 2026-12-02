@@ -33,7 +33,7 @@ export function AdminPageEditor(){
  <label>Page description<textarea rows="6" value={draft.description} onChange={e=>update('description',e.target.value)} placeholder="Enter approved page description"/></label>
  {name === 'Home Page' && <label>Homepage image URL<input value={draft.image} onChange={e=>update('image',e.target.value)} placeholder="/assets/..."/></label>}
  <div className="adm-form-actions"><ActionButton kind="secondary" onClick={()=>navigate('/admin/pages')}>Cancel</ActionButton><ActionButton onClick={()=>{savePage(name,name === 'Home Page' ? draft : {description:draft.description});setSaved(true)}}>Save description</ActionButton></div>
- {saved&&<p role="status" className="adm-success">Description saved to this prototype session and recorded in Recent History.</p>}</div></Panel>
+ {saved&&<p role="status">Description submitted. Check the backend save status.</p>}</div></Panel>
  <Panel title="Page preview"><div className="adm-page-preview"><span className="adm-preview-category">IDSC WEBSITE</span><h2>{name}</h2><p>{draft.description || 'No custom description. The default website content will appear unless the description is cleared.'}</p></div>
  <Link to={adminPagePath(name) === '/' ? '/admin/view-admin' : `/admin/view-admin?page=${encodeURIComponent(name)}`} className="adm-green-link">View Page Admin <ArrowUpRight size={15}/></Link></Panel></div>
  {feeOpen && <AdminTuitionEditor onClose={()=>setFeeOpen(false)}/>}

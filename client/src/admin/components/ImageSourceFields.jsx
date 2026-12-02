@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import { ImagePlus, Link2, UploadCloud, X } from 'lucide-react';
 
+const MAX_IMAGE_BYTES = 1_300_000;
+
 /** Optional image controls used by both admin workflows. Prototype only: no file upload to a server. */
 export default function ImageSourceFields({ image = '', onChange, compact = false, uploadOnly = false, required = false }) {
   const fileInput = useRef(null);
@@ -16,8 +18,8 @@ export default function ImageSourceFields({ image = '', onChange, compact = fals
   function handleFile(event) {
     const file = event.target.files?.[0];
     if (!file) return;
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) {
-      setError('Select JPG, PNG or WebP, up to 10 MB.');
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > MAX_IMAGE_BYTES) {
+      setError('Select JPG, PNG or WebP, up to 1.3 MB.');
       event.target.value = '';
       return;
     }
@@ -41,7 +43,7 @@ export default function ImageSourceFields({ image = '', onChange, compact = fals
           <input type="url" placeholder="https://website.com/cover.jpg" value={imageIsUrl ? image : ''} onChange={e => updateUrl(e.target.value)} />
         </label>
       ) : (
-        <label className="adm-image-upload-label"><UploadCloud size={19}/><span>Choose a JPG, PNG or WebP image <small>Maximum 10 MB</small></span><input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFile}/></label>
+        <label className="adm-image-upload-label"><UploadCloud size={19}/><span>Choose a JPG, PNG or WebP image <small>Maximum 1.3 MB</small></span><input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFile}/></label>
       )}
       {!!image && <div className="adm-image-current"><img src={image} alt="Selected cover preview" onError={() => setError('Image could not be displayed. Check the URL or upload a file.')} /><span>Selected image preview</span></div>}
       {error && <p className="adm-error" role="alert">{error}</p>}

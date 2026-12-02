@@ -8,10 +8,10 @@ info:
 
     * Serves public website content: site identity, navigation, news, enrollment messaging,
       programs, admission information, payment instructions, about and facilities.
-    * **Midterm scope:** every endpoint returns mock, in-memory data. There is no database,
-      no authentication and no write operations.
+    * Public content uses static reference data and persisted Admin edits. Site visits are recorded by POST.
+      PostgreSQL stores editable content and visits in production; local development can use JSON.
     * Errors use RFC 9457 Problem Details (`application/problem+json`).
-    * Values that belong to other modules (student and faculty counts) are temporary mock values;
+    * Values that belong to other modules (student and faculty counts) use configured APIs or zero;
       see `docs/integration.md`.
   license:
     name: Academic use only
@@ -201,9 +201,8 @@ paths:
       summary: Headline statistics
       description: |
         Enrolled students, full-time faculty and site visitors.
-        The student and faculty counts are **mock values** for the midterm; in production they come from
-        the Registrar and Faculty modules. The site visitor count is the Landing Page's own counter and
-        grows with every `POST /visits` and persists to a local JSON file. For multi-instance deployments configure a shared transactional store.
+        Student and faculty counts come from configured Registrar and Faculty APIs or zero when unavailable.
+        The site visitor count grows with every `POST /visits` and persists in PostgreSQL or local JSON in development.
       responses:
         '200':
           description: Statistics.
@@ -224,7 +223,7 @@ paths:
       summary: Count one Landing Page view
       description: |
         Called once when a visitor views the home page. Increases the Site Visitor statistic by one and
-        returns the new total. Takes no request body. The counter lives in memory.
+        returns the new total. Takes no request body. The counter persists in PostgreSQL or local JSON in development.
       responses:
         '201':
           description: The view was counted.
@@ -235,6 +234,17 @@ paths:
               examples:
                 default:
                   $ref: '#/components/examples/VisitRecorded'
+        '429':
+          description: The page-view limit for this IP address was reached.
+          headers:
+            Retry-After:
+              description: Seconds until another page view may be recorded.
+              schema:
+                type: integer
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
         '500':
           $ref: '#/components/responses/InternalServerError'
 
