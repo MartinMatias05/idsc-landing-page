@@ -5,12 +5,18 @@
  *  1. openapi.yaml is structurally sound and every route in routes/index.js is documented (and vice versa);
  *  2. every service output and every documented example validates against its OpenAPI schema;
  *  3. error bodies match the Problem Details schema;
- *  4. guard rails: no database dependency, no placeholder text.
+ *  4. guard rails: only approved database dependency, no placeholder text.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+
+const counterDir = fs.mkdtempSync(path.join(os.tmpdir(), 'idsc-contract-visits-'));
+process.env.VISITS_STORE_PATH = path.join(counterDir, 'visits.json');
+process.env.IDSC_ADMIN_STORE = path.join(counterDir, 'admin.json');
+test.after(() => fs.rmSync(counterDir, { recursive: true, force: true }));
 
 const { spec, schemaValidator, responseSchemaName, successResponse, operations } = require('./helpers');
 const { toProblemBody, ProblemError } = require('../errors');
@@ -162,11 +168,11 @@ test('services return copies, so callers cannot mutate mock data', () => {
   assert.notEqual(site.getSite().name, 'changed');
 });
 
-test('no database or auth dependency is declared', () => {
+test('only PostgreSQL is allowed as a database dependency', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
   const deps = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies });
   const banned = /mongo|mongoose|mysql|pg$|postgres|prisma|sequelize|firebase|supabase|sqlite|knex|jsonwebtoken|passport|bcrypt/i;
-  assert.deepEqual(deps.filter((d) => banned.test(d)), []);
+  assert.deepEqual(deps.filter((d) => banned.test(d)), ['pg']);
 });
 
 test('mock data and contract contain no placeholder text', () => {

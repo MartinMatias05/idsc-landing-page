@@ -3,6 +3,7 @@ import { X, ExternalLink } from 'lucide-react';
 import ImageSourceFields from './ImageSourceFields';
 import { useAdmin } from '../state/AdminStore';
 import { pulseArticleUrl } from '../../lib/pulseArticleUrl';
+import { isInternalPath } from '../../components/AppLink';
 
 function validArticle(url,kind) {
   if (kind === 'pulse') return Boolean(pulseArticleUrl(url));
@@ -37,8 +38,14 @@ export default function InlineEditor({ kind, record, onClose }) {
 
   function submit(mode) {
     if (ctaMode) {
-      if (!draft.headline?.trim() || !draft.description?.trim() || !draft.primaryLabel?.trim() || !draft.primaryHref?.startsWith('/')) { setError('Enter the CTA headline, description, and a valid internal Apply Now link beginning with /.'); return; }
-      saveCta({ callToAction: { label: draft.label.trim(), headline: draft.headline.trim(), description: draft.description.trim(), actions: [{ label: draft.primaryLabel.trim(), href: draft.primaryHref.trim() }, { label: draft.secondaryLabel.trim(), href: draft.secondaryHref.trim() || '/admission/requirements' }] }, support: { label: record?.support?.label || 'Admissions Support', title: draft.supportTitle.trim(), description: draft.supportDescription.trim(), phone: draft.supportPhone.trim() } });
+      const primaryHref = draft.primaryHref.trim();
+      const secondaryHref = draft.secondaryHref.trim() || '/admission/requirements';
+      if (!draft.headline.trim() || !draft.description.trim() || !draft.primaryLabel.trim() ||
+          !isInternalPath(primaryHref) || !isInternalPath(secondaryHref)) {
+        setError('Enter a headline, description and primary button label. Use internal paths for both buttons.');
+        return;
+      }
+      saveCta({ callToAction: { label: draft.label.trim(), headline: draft.headline.trim(), description: draft.description.trim(), actions: [{ label: draft.primaryLabel.trim(), href: primaryHref }, { label: draft.secondaryLabel.trim(), href: secondaryHref }] }, support: { label: record?.support?.label || 'Admissions Support', title: draft.supportTitle.trim(), description: draft.supportDescription.trim(), phone: draft.supportPhone.trim() } });
       setError(''); setMessage('Enrollment CTA updated for this prototype session.'); return;
     }
     if (enrollmentMode) {

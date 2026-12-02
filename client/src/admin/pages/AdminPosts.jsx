@@ -48,12 +48,12 @@ export function AdminPostEditor() {
    submitLock.current=true;
    const savedId=savePost({...draft,id:draftIdRef.current,prototypeOnly:false},mode);
    if(savedId===null){submitLock.current=false;setError('Cannot publish because the Homepage carousel is full.');return;}
-   setDraft(prev=>({...prev,id:savedId}));setError('');setSaved(mode==='publish'?'Post published.':'Draft saved');
+   setDraft(prev=>({...prev,id:savedId}));setError('');setSaved(mode==='publish'?'Publication submitted':'Draft submitted');
  }
 
 
  return <><PageHeading title={existing?'Edit post':'New Post'} subtitle="Add a direct published article URL and manage its preview card." actions={<Link to={`/admin/posts?kind=${draft.kind}`} className="adm-button adm-button--secondary">Back to posts</Link>}/>
- {saved ? <Panel title={saved}><p className="adm-form-copy">{saved==='Draft saved'?'Your draft remains private and is queued for server persistence.':'The post is published through the backend. Wait for the save confirmation before refreshing.'}</p><div className="adm-row-actions"><ActionButton kind="secondary" onClick={()=>{submitLock.current=false;setSaved('')}}>Continue editing</ActionButton><ActionButton onClick={()=>navigate(`/admin/posts?kind=${draft.kind}`)}>Back to posts</ActionButton></div></Panel> : <div className="adm-editor-grid"><Panel title="Post details"><div className="adm-form">
+ {saved ? <Panel title={saved}><p className="adm-form-copy">Check the backend save status before refreshing or logging out.</p><div className="adm-row-actions"><ActionButton kind="secondary" onClick={()=>{submitLock.current=false;setSaved('')}}>Continue editing</ActionButton><ActionButton onClick={()=>navigate(`/admin/posts?kind=${draft.kind}`)}>Back to posts</ActionButton></div></Panel> : <div className="adm-editor-grid"><Panel title="Post details"><div className="adm-form">
  <label>Publication<select value={draft.kind} onChange={e=>update('kind',e.target.value)}><option value="news">News</option><option value="pulse">IDSC Pulse</option><option value="hero">Homepage</option></select></label>
  <label>{draft.kind==='hero' ? 'Published article URL (required to publish)' : 'Exact published article URL'}<input value={draft.url} onChange={e=>update('url',e.target.value)} placeholder={draft.kind==='hero'?'https://publisher.example/story':draft.kind==='news'?'https://voxtemplari.idsc.edu.ph/article...':'https://idscpulse.netlify.app/'}/></label>
  <p className="adm-hint">{draft.kind==='hero' ? 'Homepage is independent of Vox Templari. Paste the exact published article URL from any HTTPS website. An image is optional for Homepage stories.' : 'Use the exact published article URL. An article link can point to the current Netlify/Vercel deployment. For IDSC Pulse, choose an HTTPS image URL or upload a cover image.'}</p>

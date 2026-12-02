@@ -10,13 +10,15 @@
  * for systems whose item URLs are built from an id both sides agree on. Without it, every link to that
  * system goes to its landing URL.
  */
+export const FACULTY_SYSTEM_URL = 'https://idscfaculty-system-frontend.vercel.app/login';
+
 export const SYSTEMS = [
   { id: 'news', name: 'News System', envKey: 'VITE_SYSTEM_NEWS_URL', itemPathKey: 'VITE_SYSTEM_NEWS_ITEM_PATH' },
   { id: 'pulse', name: 'IDSC Pulse', envKey: 'VITE_SYSTEM_PULSE_URL', itemPathKey: 'VITE_SYSTEM_PULSE_ITEM_PATH' },
   { id: 'library', name: 'Library', envKey: 'VITE_SYSTEM_LIBRARY_URL' },
   { id: 'student-portal', name: 'Student Portal', envKey: 'VITE_SYSTEM_STUDENT_PORTAL_URL' },
   { id: 'finance', name: 'Finance', envKey: 'VITE_SYSTEM_FINANCE_URL' },
-  { id: 'faculty', name: 'Faculty', envKey: 'VITE_SYSTEM_FACULTY_URL' },
+  { id: 'faculty', name: 'Faculty', envKey: 'VITE_SYSTEM_FACULTY_URL', defaultUrl: FACULTY_SYSTEM_URL },
   { id: 'clinic', name: 'Clinic', envKey: 'VITE_SYSTEM_CLINIC_URL' },
   { id: 'registrar', name: 'Registrar', envKey: 'VITE_SYSTEM_REGISTRAR_URL' },
   { id: 'inventory', name: 'Inventory', envKey: 'VITE_SYSTEM_INVENTORY_URL' },

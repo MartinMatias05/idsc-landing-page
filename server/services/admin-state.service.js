@@ -1,6 +1,9 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
+const { randomBytes } = require('node:crypto');
+const { ProblemError, badRequest } = require('../errors');
+const { record, validateContent, mergeHistory } = require('./admin-content');
 
 const filename = path.resolve(process.env.IDSC_ADMIN_STORE || path.join(__dirname, '..', 'storage', 'admin-content.json'));
 const {news}=require('../data/news.data');
@@ -9,13 +12,15 @@ const initialPosts = [
   ...news.map(p=>({id:p.id,kind:'news',title:p.title,description:p.summary,category:p.category,date:p.publishedOn,status:'Published',url:p.url || '',image:p.image?.url || '',prototypeOnly:true})),
   ...pulse.items.map(p=>({id:p.id,kind:'pulse',title:p.title,description:p.summary,category:'General',date:p.postedOn,status:'Published',url:p.url || '',image:p.image?.url || '',prototypeOnly:true})),
 ];
-const defaults = Object.freeze({ posts: initialPosts, deletedPosts: [], pages: {}, hiddenPages: [], hiddenPreviews: [], hiddenHeroIds: [], history: [], links: {}, tuitionOverrides: {rows:{},miscellaneous:{}}, profile: {name:'Administrator',email:''}, enrollmentEdit: null, enrollmentHidden:false, ctaEdit:null, featuredPostId:null });
+const defaults = Object.freeze({ revision: 0, posts: initialPosts, deletedPosts: [], pages: {}, hiddenPages: [], hiddenPreviews: [], hiddenHeroIds: [], history: [], links: {}, tuitionOverrides: {rows:{},miscellaneous:{}}, profile: {name:'Administrator',email:''}, enrollmentEdit: null, enrollmentHidden:false, ctaEdit:null, featuredPostId:null });
 let cache;
 function read() {
   if (cache) return structuredClone(cache);
   try {
     const data = JSON.parse(fs.readFileSync(filename,'utf8'));
-    if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('Invalid admin content');
+    if (!record(data) || (Object.hasOwn(data, 'revision') && (!Number.isSafeInteger(data.revision) || data.revision < 0))) {
+      throw new Error('Invalid saved admin content.');
+    }
     cache = { ...structuredClone(defaults), ...data };
   } catch(err) {
     if (err.code !== 'ENOENT') throw err;
@@ -23,32 +28,24 @@ function read() {
   }
   return structuredClone(cache);
 }
-function validate(next) {
-  if (!next || typeof next !== 'object' || Array.isArray(next)) throw Error('State must be an object');
-  if (!Array.isArray(next.posts) || next.posts.length > 200 || !Array.isArray(next.hiddenPreviews) || !Array.isArray(next.hiddenHeroIds)) throw Error('Invalid post state');
-  if (!next.pages || typeof next.pages !== 'object' || Array.isArray(next.pages)) throw Error('Invalid page state');
-  // Clinic is an external website destination, never a patient-data integration.
-  if (next.links !== undefined) {
-    if (!next.links || typeof next.links !== 'object' || Array.isArray(next.links)) throw Error('Invalid external links');
-    const clinic = next.links.Clinic;
-    if (clinic !== undefined && clinic !== '') {
-      let url;
-      try { if (typeof clinic !== 'string' || clinic.length > 2048) throw Error(); url = new URL(clinic); } catch { throw Error('Invalid Clinic URL'); }
-      if (url.username || url.password || !(url.protocol === 'https:' || (url.protocol === 'http:' && ['localhost','127.0.0.1'].includes(url.hostname)))) throw Error('Invalid Clinic URL: use HTTPS (HTTP only for local development)');
-    }
+function prepareSave(current, next) {
+  if (!record(next) || !Number.isSafeInteger(next.revision) || next.revision < 0) {
+    throw badRequest('A valid content revision is required.');
   }
-  const allowed = new Set(['news','hero','pulse']);
-  for (const post of next.posts) {
-    if (!post || typeof post !== 'object' || !allowed.has(post.kind) || !['Draft','Published'].includes(post.status) || typeof post.id !== 'string' || !/^[a-zA-Z0-9_-]{1,120}$/.test(post.id) || typeof post.title !== 'string' || post.title.length > 250 || typeof post.description !== 'string' || post.description.length > 2000 || typeof post.url !== 'string' || post.url.length > 2048 || typeof post.image !== 'string' || post.image.length > 1800000) throw Error('Invalid post fields');
-    if (post.status === 'Published' && post.url && !/^https:\/\//i.test(post.url)) throw Error('Published post link must use HTTPS');
+  if (next.revision !== current.revision) {
+    throw new ProblemError(409, 'Another session saved newer content. Reload the saved content before editing again.');
   }
-  if (next.posts.filter(p=>p.kind==='hero' && p.status==='Published').length > 4) throw Error('At most four published homepage stories');
-  return {...structuredClone(defaults), ...next};
+  const candidate = { ...current, ...next };
+  return {
+    revision: current.revision + 1,
+    ...validateContent(candidate),
+    history: mergeHistory(current.history, candidate.history),
+  };
 }
 function save(next) {
-  const validated = validate(next);
+  const validated = prepareSave(read(), next);
   fs.mkdirSync(path.dirname(filename),{recursive:true,mode:0o700});
-  const temp = `${filename}.${process.pid}.${require('node:crypto').randomBytes(6).toString('hex')}.tmp`;
+  const temp = filename + '.' + process.pid + '.' + randomBytes(6).toString('hex') + '.tmp';
   try {
     fs.writeFileSync(temp,JSON.stringify(validated,null,2),{mode:0o600,flag:'wx'});
     fs.renameSync(temp,filename);
@@ -56,4 +53,4 @@ function save(next) {
   cache = validated;
   return read();
 }
-module.exports = {read,save};
+module.exports = {read,save,prepareSave};

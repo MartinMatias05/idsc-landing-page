@@ -3,7 +3,7 @@ import { useState, useRef } from 'react';
 import './logout-modal.css';
 import { LayoutDashboard, FileText, Files, ExternalLink, Settings, LogOut, ChevronRight, Menu, UserCircle2, Bell } from 'lucide-react';
 import { useAdmin } from '../state/AdminStore';
-import {adminApi,adminSession} from '../../services/adminApi';
+import {adminApi} from '../../services/adminApi';
 const links = [
   ['/admin/dashboard', 'Dashboard', LayoutDashboard],
   ['/admin/posts', 'Posts', FileText],
@@ -25,16 +25,18 @@ export default function AdminShell() {
     setLoggingOut(true);
     try{await adminApi.logout();}
     catch(error){if(error.status!==401){setLogoutError(error.message);setLoggingOut(false);return;}}
-    dialogRef.current?.close();adminSession.clear();navigate('/admin/login',{replace:true});
+    dialogRef.current?.close();navigate('/admin/login',{replace:true});
   }
-  const { profile, history } = useAdmin();
+  const { profile, history, hasUnsavedChanges } = useAdmin();
   return <div className={`adm-app ${expanded ? '' : 'adm-compact'}`}>
     <dialog ref={dialogRef} className="idsc-logout-dialog" aria-labelledby="idsc-logout-title" aria-describedby="idsc-logout-description" onCancel={event=>{if(loggingOut)event.preventDefault();}}>
       <div className="idsc-logout-content">
         <div className="idsc-logout-top"><span className="idsc-logout-icon"><LogOut size={25} strokeWidth={1.8}/></span><button type="button" className="idsc-logout-close" aria-label="Close confirmation" disabled={loggingOut} onClick={closeLogout}>×</button></div>
         <span className="idsc-logout-eyebrow">IDSC • ADMIN WORKSPACE</span>
         <h2 id="idsc-logout-title">Logout admin?</h2>
-        <p id="idsc-logout-description">Are you sure you want to end your admin session? You can sign in again anytime.</p>
+        <p id="idsc-logout-description">{hasUnsavedChanges
+          ? 'You have unsaved changes. Logging out can discard them.'
+          : 'Are you sure you want to end your admin session? You can sign in again anytime.'}</p>
         {logoutError && <p className="idsc-logout-error" role="alert">{logoutError}</p>}
         <div className="idsc-logout-actions"><button type="button" autoFocus disabled={loggingOut} onClick={closeLogout}>Cancel</button><button type="button" disabled={loggingOut} onClick={confirmLogout}><LogOut size={16}/>{loggingOut?'Logging out…':'Log out'}</button></div>
       </div>

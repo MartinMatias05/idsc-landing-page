@@ -19,7 +19,15 @@ The module provides public information about the institution, including:
 
 The Landing Page is designed to provide visitors with a clear starting point for accessing the different services and modules of the College Management System.
 
-> **Midterm scope:** The backend currently uses mock/in-memory data. No database, authentication system, user accounts, or write endpoints are included in this module's midterm implementation.
+The final module serves a public content API and a password-protected Admin workspace. The Admin workspace and visit counter persist to local JSON files.
+
+## Run the project
+
+Use Node.js 20.19 or later in the 20.x release line, or Node.js 22.12 or later, with npm 10 or later. Run `npm run install:all` and `npm run dev` from the project directory. The website runs at `http://localhost:5173` and the API docs at `http://localhost:3001/docs`.
+
+To enable admin sign-in, run `node server/generate-admin-hash.cjs` and enter the password at the hidden prompt. Set `IDSC_ADMIN_EMAIL` and `IDSC_ADMIN_PASSWORD_SCRYPT` in `server/.env`, then restart the API and open `/admin/login`. Keep those values in server configuration.
+
+For deployment, serve the frontend and API on the same HTTPS site, set `FRONTEND_URL` to the exact published frontend origin, and build with `VITE_ENABLE_ADMIN=true` when the workspace is needed. A same-origin reverse proxy can route `/api` to Express with `VITE_API_BASE_URL=/api/v1`. Set `TRUST_PROXY_HOPS` only if Express receives all requests through a known, fixed number of trusted proxies. Use a single API process and a persistent, writable storage directory. Sessions expire after eight hours or when the API restarts.
 
 ---
 

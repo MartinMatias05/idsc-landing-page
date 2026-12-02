@@ -207,8 +207,11 @@ test('external API timeout safely returns zero', async () => {
     global.fetch = (url, options) =>
       new Promise((resolve, reject) => {
         const signal = options.signal;
+        const keepAlive = setTimeout(() => {}, 1000);
+        signal.addEventListener('abort', () => clearTimeout(keepAlive), { once: true });
 
         if (signal.aborted) {
+          clearTimeout(keepAlive);
           reject(signal.reason);
           return;
         }
