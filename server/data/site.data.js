@@ -46,15 +46,6 @@ const navigation = {
         { label: 'Senior High School', href: '/programs/shs' },
       ],
     },
-    {
-      id: 'facilities',
-      label: 'Facilities',
-      href: null,
-      children: [
-        { label: 'Laboratories', href: '/facilities/laboratories' },
-        { label: 'Academic Spaces', href: '/facilities/academic-spaces' },
-      ],
-    },
     { id: 'news', label: 'News', href: '/news', children: [] },
     {
       id: 'about',
@@ -72,7 +63,6 @@ const navigation = {
     links: [
       { label: 'Admission', href: '/admission/requirements' },
       { label: 'Programs', href: '/programs/college' },
-      { label: 'Facilities', href: '/facilities/laboratories' },
       { label: 'News', href: '/news' },
       { label: 'About IDSC', href: '/about' },
     ],

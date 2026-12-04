@@ -10,7 +10,7 @@ const facultyLink = { label: 'Faculty and Staff', href: FACULTY_SYSTEM_URL };
 export default function Footer({ site, navigation }) {
   if (!site) return <footer className="site-footer" />;
   const { contact, legal } = site;
-  const links = (navigation?.footer?.links ?? []).filter(link => !/^faculty(?: and staff)?$/i.test(link.label.trim()));
+  const links = (navigation?.footer?.links ?? []).filter(link => !/^(?:faculty(?: and staff)?|facilities)$/i.test(link.label.trim()));
   const admission = links.findIndex(link => /^admission$/i.test(link.label.trim()));
   links.splice(admission === -1 ? links.length : admission + 1, 0, facultyLink);
 

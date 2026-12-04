@@ -14,7 +14,7 @@ export default function Header({ site, navigation }) {
   // Hide unavailable internal pages even when using an older navigation API.
   const publicNavigation = navigation && {
     ...navigation,
-    primary: navigation.primary.map(item => ({
+    primary: navigation.primary.filter(item => item.id !== 'facilities' && !/^facilities$/i.test(item.label.trim())).map(item => ({
       ...item,
       children: item.children.filter(child => !['/facilities/clinic', '/about/career'].includes(child.href))
     }))
