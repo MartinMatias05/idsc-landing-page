@@ -8,6 +8,7 @@ const database = require('../services/database');
 const programs = require('../services/program.service');
 const admission = require('../services/admission.service');
 const institution = require('../services/institution.service');
+const { ProblemError } = require('../errors');
 
 /**
  * Thin HTTP layer: map a path to one service call. No business logic here.
@@ -18,7 +19,15 @@ const institution = require('../services/institution.service');
 const router = Router();
 const asyncRoute = handler => (req,res,next) => Promise.resolve().then(() => handler(req,res)).catch(next);
 
-router.get('/health', asyncRoute(async (req,res) => { await database.check(); res.json(site.getHealth()); }));
+router.get('/health', asyncRoute(async (req, res) => {
+  try {
+    await database.check();
+  } catch (error) {
+    console.error('Database readiness check failed:', error.code || error.name);
+    throw new ProblemError(503, 'The API cannot reach its database.');
+  }
+  res.json(site.getHealth());
+}));
 router.get('/site', (req, res) => res.json(site.getSite()));
 router.get('/navigation', (req, res) => res.json(site.getNavigation()));
 

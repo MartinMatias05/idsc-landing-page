@@ -168,11 +168,11 @@ test('services return copies, so callers cannot mutate mock data', () => {
   assert.notEqual(site.getSite().name, 'changed');
 });
 
-test('only PostgreSQL is allowed as a database dependency', () => {
+test('MongoDB is the only production database dependency', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
   const deps = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies });
   const banned = /mongo|mongoose|mysql|pg$|postgres|prisma|sequelize|firebase|supabase|sqlite|knex|jsonwebtoken|passport|bcrypt/i;
-  assert.deepEqual(deps.filter((d) => banned.test(d)), ['pg']);
+  assert.deepEqual(deps.filter((d) => banned.test(d)), ['mongodb']);
 });
 
 test('mock data and contract contain no placeholder text', () => {

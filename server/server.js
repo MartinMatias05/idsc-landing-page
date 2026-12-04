@@ -21,7 +21,7 @@ if (!Number.isSafeInteger(trustedProxyHops) || trustedProxyHops < 0) {
 
 const database = require('./services/database');
 async function start() {
-  if (process.env.NODE_ENV === 'production' && !database.enabled()) throw new Error('DATABASE_URL is required in production');
+  if (process.env.NODE_ENV === 'production' && !database.enabled()) throw new Error('MONGODB_URI is required in production');
   await database.initialize();
   const server = createApp({ frontendUrl: FRONTEND_URL, trustedProxyHops }).listen(PORT, '0.0.0.0', () => {
     console.log(`Landing Page API  http://localhost:${PORT}/api/v1`);
@@ -32,7 +32,7 @@ async function start() {
   });
 }
 start().catch(async error => {
-  console.error('Server startup failed:', error.code || error.message);
+  console.error('Server startup failed:', database.enabled() ? error.code || error.name : error.message);
   await database.close();
   process.exitCode = 1;
 });

@@ -14,9 +14,11 @@ export function useApi(fetcher) {
     const controller = new AbortController();
     setState(LOADING);
     fetcher(controller.signal)
-      .then((data) => setState({ status: 'success', data, error: null }))
+      .then((data) => {
+        if (!controller.signal.aborted) setState({ status: 'success', data, error: null });
+      })
       .catch((error) => {
-        if (error.name !== 'AbortError') setState({ status: 'error', data: null, error });
+        if (!controller.signal.aborted) setState({ status: 'error', data: null, error });
       });
     return () => controller.abort();
   }, [fetcher, attempt]);

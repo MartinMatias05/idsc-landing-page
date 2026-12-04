@@ -1,7 +1,7 @@
 const API_BASE_URL = import.meta.env.DEV ? (import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001/api/v1').replace(/\/$/, '') : '/api/v1';
 
 export class ApiError extends Error {
-  /** @param {'network'|'http'} kind */
+  /** @param {string} message @param {{kind: 'network'|'http'|'response', status?: number}} options */
   constructor(message, { kind, status = null }) {
     super(message);
     this.name = 'ApiError';
@@ -12,12 +12,15 @@ export class ApiError extends Error {
 
 /** Request a JSON resource (GET unless `init.method` says otherwise). Problem Details bodies (RFC 9457) become ApiError messages. */
 async function request(path, signal, init = {}) {
+  const timeout = AbortSignal.timeout(15000);
+  const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
   let response;
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, { signal, headers: { Accept: 'application/json' }, ...init });
+    response = await fetch(`${API_BASE_URL}${path}`, { headers: { Accept: 'application/json' }, ...init, signal: requestSignal });
   } catch (cause) {
-    if (cause.name === 'AbortError') throw cause;
-    throw new ApiError('The Landing Page API could not be reached.', { kind: 'network' });
+    if (signal?.aborted) throw cause;
+    const message = timeout.aborted ? 'The Landing Page API timed out.' : 'The Landing Page API could not be reached.';
+    throw new ApiError(message, { kind: 'network' });
   }
   if (!response.ok) {
     let detail = `Request failed with status ${response.status}.`;
@@ -28,7 +31,13 @@ async function request(path, signal, init = {}) {
     }
     throw new ApiError(detail, { kind: 'http', status: response.status });
   }
-  return response.json();
+  try {
+    const data = await response.json();
+    if (data && typeof data === 'object' && !Array.isArray(data)) return data;
+  } catch (cause) {
+    if (signal?.aborted) throw cause;
+  }
+  throw new ApiError('The Landing Page API returned an invalid response.', { kind: 'response', status: response.status });
 }
 
 // Every function takes an AbortSignal so components can cancel in-flight requests.

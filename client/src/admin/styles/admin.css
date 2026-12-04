@@ -169,9 +169,9 @@
   background-size: cover;
   background-position: center, 50% 52%;
 }
-/* Replace the temporary IDSC lettermark with the official user-supplied seal. */
+/* Reuse the public seal in the admin workspace. */
 .adm-login-brand .adm-mark, .adm-brand .adm-mark {
-  background: #fff url('/assets/admin/idsc-logo.png') center / cover no-repeat;
+  background: #fff url('/assets/brand/idsc-logo.png') center / cover no-repeat;
   color: transparent;
   font-size: 0;
   border: 0;

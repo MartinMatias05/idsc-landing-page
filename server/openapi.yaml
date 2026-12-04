@@ -9,7 +9,7 @@ info:
     * Serves public website content: site identity, navigation, news, enrollment messaging,
       programs, admission information, payment instructions, about and facilities.
     * Public content uses static reference data and persisted Admin edits. Site visits are recorded by POST.
-      PostgreSQL stores editable content and visits in production; local development can use JSON.
+      MongoDB Atlas stores editable content and visits in production. Local development can use JSON.
     * Errors use RFC 9457 Problem Details (`application/problem+json`).
     * Values that belong to other modules (student and faculty counts) use configured APIs or zero;
       see `docs/integration.md`.
@@ -22,7 +22,7 @@ servers:
 security: []
 tags:
   - name: Health
-    description: Service liveness.
+    description: API readiness.
   - name: Site
     description: Site identity, contact details and navigation shared by every page.
   - name: Home
@@ -42,7 +42,7 @@ paths:
       tags: [Health]
       operationId: getHealth
       summary: Service health check
-      description: Returns `{"status":"ok"}` when the API is running.
+      description: Confirms that the API is responding and its database can be reached when configured.
       responses:
         '200':
           description: The service is healthy.
@@ -56,6 +56,12 @@ paths:
                     status: ok
         '500':
           $ref: '#/components/responses/InternalServerError'
+        '503':
+          description: The API is running but its database readiness check failed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
 
   /site:
     get:
@@ -202,7 +208,7 @@ paths:
       description: |
         Enrolled students, full-time faculty and site visitors.
         Student and faculty counts come from configured Registrar and Faculty APIs or zero when unavailable.
-        The site visitor count grows with every `POST /visits` and persists in PostgreSQL or local JSON in development.
+        The site visitor count grows with every `POST /visits` and persists in MongoDB or local JSON in development.
       responses:
         '200':
           description: Statistics.
@@ -223,7 +229,7 @@ paths:
       summary: Count one Landing Page view
       description: |
         Called once when a visitor views the home page. Increases the Site Visitor statistic by one and
-        returns the new total. Takes no request body. The counter persists in PostgreSQL or local JSON in development.
+        returns the new total. Takes no request body. The counter persists in MongoDB or local JSON in development.
       responses:
         '201':
           description: The view was counted.

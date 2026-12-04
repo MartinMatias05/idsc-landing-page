@@ -2,7 +2,7 @@
   "name": "idsc-landing-page-server",
   "version": "1.0.0",
   "private": true,
-  "description": "REST API for the Landing Page module with PostgreSQL production storage.",
+  "description": "REST API for the Landing Page module with MongoDB Atlas storage.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
@@ -12,13 +12,13 @@
     "db:verify": "node db-verify.cjs"
   },
   "engines": {
-    "node": ">=20.12"
+    "node": ">=20.19.0"
   },
   "dependencies": {
     "cors": "^2.8.5",
     "express": "^4.21.0",
     "js-yaml": "^4.1.0",
-    "pg": "^8.23.1",
+    "mongodb": "^7.10.0",
     "swagger-ui-express": "^5.0.1"
   },
   "devDependencies": {
