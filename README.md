@@ -19,7 +19,7 @@ The module provides public information about the institution, including:
 
 The Landing Page is designed to provide visitors with a clear starting point for accessing the different services and modules of the College Management System.
 
-The final module serves a public content API and a password-protected Admin workspace. The Admin workspace and visit counter persist to local JSON files.
+The final module serves a public content API and a password-protected Admin workspace. Production stores website edits, the visitor total, and Admin sessions in MongoDB Atlas. Local development can use JSON files for edits and visits.
 
 ## Run the project
 
@@ -27,7 +27,17 @@ Use Node.js 20.19 or later in the 20.x release line, or Node.js 22.12 or later, 
 
 To enable admin sign-in, run `node server/generate-admin-hash.cjs` and enter the password at the hidden prompt. Set `IDSC_ADMIN_EMAIL` and `IDSC_ADMIN_PASSWORD_SCRYPT` in `server/.env`, then restart the API and open `/admin/login`. Keep those values in server configuration.
 
-For deployment, serve the frontend and API on the same HTTPS site, set `FRONTEND_URL` to the exact published frontend origin, and build with `VITE_ENABLE_ADMIN=true` when the workspace is needed. A same-origin reverse proxy can route `/api` to Express with `VITE_API_BASE_URL=/api/v1`. Set `TRUST_PROXY_HOPS` only if Express receives all requests through a known, fixed number of trusted proxies. Use a single API process and a persistent, writable storage directory. Sessions expire after eight hours or when the API restarts.
+## Deploy with Netlify, Render and MongoDB Atlas
+
+1. In Atlas, use a cluster in a region near the Render service and create a database user with `readWrite` on `idsc_landing`. Add the Render service's outbound IP ranges to the Atlas IP access list. [Render Atlas setup](https://render.com/docs/connect-to-mongodb-atlas)
+2. In Render, set the web service root directory to `server`, the build command to `npm ci`, the start command to `npm start`, and the health check path to `/api/v1/health`. Set `NODE_VERSION=24`, `NODE_ENV=production`, `MONGODB_URI` to the Atlas driver connection string and `FRONTEND_URL` to the exact Netlify origin. `MONGODB_DB` defaults to `idsc_landing`. Keep the Atlas URI, Admin email and password hash in Render's environment settings. Set `TRUST_PROXY_HOPS` only when the API always receives requests through a known, fixed number of trusted proxies.
+3. In the existing Netlify project, set `RENDER_API_ORIGIN` to the new HTTPS web service origin without a path. Netlify forwards `/api/*` to that service. Set `VITE_ENABLE_ADMIN=true` and rebuild to publish the Admin sign-in page.
+
+Use `/api/v1/health` to verify the Render service directly and through Netlify. An Express response of `200` with `{"status":"ok"}` confirms the database is reachable. A JSON `503` points to a failed database readiness check. An HTML `Service Suspended` response comes from hosting and requires checking the web service status. After recovery, verify that `/api/v1/site` returns JSON and that `/api/admin/session` returns `401` when signed out.
+
+The backend limits the saved content document to 12 MiB, keeps one total for all visitors, retains up to 500 activity entries, and caps Admin sessions at 256. Keep large media on Netlify or a separate media host and use image links in Admin. Atlas Free has a hard storage cap, so monitor **Logical Size** and set an alert before the limit. Render's workspace bandwidth allowance still applies to API responses and public network traffic from Render to Atlas. [Atlas Free limits](https://www.mongodb.com/docs/atlas/reference/free-shared-limitations/) · [Render bandwidth](https://render.com/docs/outbound-bandwidth)
+
+To verify MongoDB persistence and storage limits against a test deployment, set `MONGODB_VERIFY_URI` to its connection URI and run `npm --prefix server run db:verify`. The command creates and drops its own randomly named test database and requires permission to do both.
 
 ---
 
@@ -131,7 +141,7 @@ The primary responsibility of **Martin Matias** is frontend development. Backend
 | API Linting | Redocly CLI |
 | Icons | Lucide React |
 | Version Control | Git + GitHub |
-| Data | Mock/in-memory data. Planned: MongoDb Compass |
+| Data | MongoDB Atlas in production, JSON in local development |
 
 No database is required for the Landing Page midterm implementation.
 

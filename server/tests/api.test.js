@@ -15,6 +15,7 @@ process.env.VISITS_STORE_PATH = path.join(counterDir, 'visits.json');
 process.env.IDSC_ADMIN_STORE = path.join(counterDir, 'admin.json');
 
 const { createApp, API_PREFIX } = require('../app');
+const database = require('../services/database');
 const { spec, schemaValidator, responseSchemaName, operations } = require('./helpers');
 
 let server;
@@ -73,6 +74,16 @@ async function expectProblem(res, status) {
   assert.equal(body.status, status);
   return body;
 }
+
+test('database outage yields a JSON 503 on health while static public endpoints work', async (t) => {
+  t.mock.method(database, 'check', async () => {
+    throw Object.assign(new Error('Test database offline'), { code: 'ECONNREFUSED' });
+  });
+  const problem = await expectProblem(await get('/health'), 503);
+  assert.equal(problem.detail, 'The API cannot reach its database.');
+  assert.equal((await get('/site')).status, 200);
+  assert.equal((await get('/navigation')).status, 200);
+});
 
 test('invalid level -> 400 Problem Details with field error', async () => {
   const body = await expectProblem(await get('/programs?level=graduate'), 400);

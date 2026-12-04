@@ -28,12 +28,14 @@ function read() {
   }
   return structuredClone(cache);
 }
+const revisionConflict = () => new ProblemError(409, 'Another session saved newer content. Reload the saved content before editing again.');
+
 function prepareSave(current, next) {
   if (!record(next) || !Number.isSafeInteger(next.revision) || next.revision < 0) {
     throw badRequest('A valid content revision is required.');
   }
   if (next.revision !== current.revision) {
-    throw new ProblemError(409, 'Another session saved newer content. Reload the saved content before editing again.');
+    throw revisionConflict();
   }
   const candidate = { ...current, ...next };
   return {
@@ -53,4 +55,4 @@ function save(next) {
   cache = validated;
   return read();
 }
-module.exports = {read,save,prepareSave};
+module.exports = {read,save,prepareSave,revisionConflict};

@@ -14,6 +14,7 @@ const TITLES = {
   415: 'Unsupported Media Type',
   429: 'Too Many Requests',
   500: 'Internal Server Error',
+  503: 'Service Unavailable',
 };
 
 const TYPES = {
@@ -24,6 +25,7 @@ const TYPES = {
   415: 'about:blank',
   429: 'about:blank',
   500: `${PROBLEM_BASE_URI}/internal-error`,
+  503: 'about:blank',
 };
 
 class ProblemError extends Error {

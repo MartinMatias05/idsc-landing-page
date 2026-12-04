@@ -4,7 +4,7 @@
  * Durable page-view counter. Intentionally independent from external systems.
  * Writes are serialized in the Node process and persisted before responding 201.
  * For production multi-instance deployments replace this file store with a
- * shared transactional database (e.g. PostgreSQL); do not share a local disk.
+ * shared database (MongoDB in production); do not share a local disk.
  */
 const fs = require('node:fs');
 const os = require('node:os');

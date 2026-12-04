@@ -12,10 +12,19 @@ async function call(path, options={}) {
   catch(error){throw Error(error.name==='TimeoutError'?'Admin API timed out. Please try again.':'Admin API cannot be reached. Check the backend server.');}
   if(!response.ok){
     const body=await response.json().catch(()=>({}));
-    const error=Error(body.detail || `Admin API error ${response.status}`);
+    const detail = typeof body?.detail === 'string' && body.detail;
+    const message = response.status >= 500
+      ? 'The Admin service is temporarily unavailable. Please try again later.'
+      : `Admin API error ${response.status}`;
+    const error=Error(detail || message);
     error.status=response.status;throw error;
   }
-  return response.status===204?null:response.json();
+  if (response.status === 204) return null;
+  try {
+    return await response.json();
+  } catch {
+    throw Error('The Admin service returned an invalid response. Please try again later.');
+  }
 }
 export const adminApi={
   login:(email,password)=>call('/login',{method:'POST',body:JSON.stringify({email,password})}),
@@ -28,7 +37,7 @@ export const adminApi={
 
 // Public data, excludes credentials, drafts, history and private Admin settings.
 export async function getPublicContent() {
-  const response=await fetch(`${API_BASE}/api/public/content`);
+  const response=await fetch(`${API_BASE}/api/public/content`, { signal: AbortSignal.timeout(15000) });
   if(!response.ok) throw Error('Could not load published page content');
   return response.json();
 }
