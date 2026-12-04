@@ -184,10 +184,13 @@ test('mock data and contract contain no placeholder text', () => {
   }
 });
 
-test('footer navigation no longer contains a Students entry', () => {
-  const labels = site.getNavigation().footer.links.map((link) => link.label);
+test('Facilities are absent from header and footer navigation', () => {
+  const navigation = site.getNavigation();
+  const labels = navigation.footer.links.map((link) => link.label);
   assert.ok(!labels.includes('Students'));
-  assert.deepEqual(labels, ['Admission', 'Programs', 'Facilities', 'News', 'About IDSC']);
+  assert.deepEqual(labels, ['Admission', 'Programs', 'News', 'About IDSC']);
+  assert.ok(!navigation.primary.some(item => item.id === 'facilities' || item.label === 'Facilities'));
+  assert.ok(!navigation.primary.flatMap(item => item.children).some(child => child.href.startsWith('/facilities/')));
 });
 
 test('recording a visit increases the Site Visitor statistic by one', async () => {
